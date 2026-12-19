@@ -1,0 +1,33 @@
+{
+  "name": "@mana/config",
+  "version": "0.1.0",
+  "private": false,
+  "description": "Shared TypeScript, ESLint, Vite and Tailwind configuration for Mana portals.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./tsconfig.base.json": "./tsconfig.base.json",
+    "./eslint": "./eslint.base.js",
+    "./tailwind.css": "./tailwind.css"
+  },
+  "files": [
+    "src",
+    "tsconfig.base.json",
+    "eslint.base.js",
+    "tailwind.css"
+  ],
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@mana/types": "^0.1.0"
+  },
+  "peerDependencies": {
+    "@tailwindcss/vite": "^4.0.0",
+    "@vitejs/plugin-react": "^5.0.0 || ^6.0.0",
+    "vite": "^7.0.0 || ^8.0.0"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  }
+}
