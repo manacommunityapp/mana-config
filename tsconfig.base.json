@@ -7,6 +7,7 @@
     "moduleDetection": "force",
     "jsx": "react-jsx",
     "strict": true,
+    "preserveSymlinks": true,
     "skipLibCheck": true,
     "noEmit": true,
     "isolatedModules": true,
@@ -14,13 +15,6 @@
     "erasableSyntaxOnly": true,
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true,
-    "noFallthroughCasesInSwitch": true,
-    "paths": {
-      "@mana/types": ["../mana-types/src/index.ts"],
-      "@mana/auth-sdk": ["../mana-auth-sdk/src/index.ts"],
-      "@mana/api-sdk": ["../mana-api-sdk/src/index.ts"],
-      "@mana/ui-kit": ["../mana-ui-kit/src/index.ts"],
-      "@mana/config": ["./src/index.ts"]
-    }
+    "noFallthroughCasesInSwitch": true
   }
 }

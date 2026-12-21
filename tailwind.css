@@ -4,10 +4,10 @@
  * Each portal imports this file once and then points @source at its own
  * source files plus the shared packages that render markup:
  *
- *   @import "@mana/config/tailwind.css";
+ *   @import "@manacommunityapp/config/tailwind.css";
  *   @source "../src/**\/*.{ts,tsx}";
  *   @source "../../packages/mana-ui-kit/src/**\/*.{ts,tsx}";
  */
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "@mana/ui-kit/tokens.css";
+@import "@manacommunityapp/ui-kit/tokens.css";
