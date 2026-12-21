@@ -2,8 +2,18 @@ import path from "node:path";
 import { defineConfig, loadEnv, type Plugin, type PluginOption, type UserConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
-import type { PortalId } from "@mana/types";
-import { PORTALS } from "@mana/types";
+import type { PortalId } from "@manacommunityapp/types";
+
+const PORTAL_IDS: Record<PortalId, PortalId> = {
+  resident: "resident",
+  "community-admin": "community-admin",
+  "super-admin": "super-admin",
+  vendor: "vendor",
+  sports: "sports",
+  healthcare: "healthcare",
+  "service-provider": "service-provider",
+  operations: "operations",
+};
 
 export interface ManaViteConfigOptions {
   /** Portal that owns this app. Stamped on the dev API headers and build metadata. */
@@ -23,7 +33,7 @@ export interface ManaViteConfigOptions {
  */
 export function createManaViteConfig(options: ManaViteConfigOptions) {
   const rootDir = options.rootDir ?? process.cwd();
-  const portal = PORTALS[options.portal];
+  const portal = PORTAL_IDS[options.portal];
 
   const csp = (dev: boolean) =>
     `default-src 'self'; script-src 'self'${dev ? " 'unsafe-inline'" : ""}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https: blob:; connect-src 'self' https: wss: ws:; object-src 'none'; base-uri 'self'; form-action 'self';`;
@@ -59,7 +69,7 @@ export function createManaViteConfig(options: ManaViteConfigOptions) {
           fileName: "version.json",
           source: JSON.stringify(
             {
-              portal: portal.id,
+              portal,
               version: process.env.npm_package_version ?? "0.0.0",
               branch: process.env.GITHUB_REF_NAME ?? "local",
               commit: process.env.GITHUB_SHA ?? "unknown",
@@ -85,13 +95,13 @@ export function createManaViteConfig(options: ManaViteConfigOptions) {
         },
       },
       define: {
-        __MANA_PORTAL__: JSON.stringify(portal.id),
+        __MANA_PORTAL__: JSON.stringify(portal),
       },
       plugins: sharedPlugins,
       server: {
         headers: {
           ...securityHeaders(mode === "development"),
-          "X-Mana-Portal": portal.id,
+          "X-Mana-Portal": portal,
         },
         proxy: {
           "/api": {

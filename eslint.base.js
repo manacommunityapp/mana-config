@@ -3,7 +3,7 @@
  *
  * Usage in a portal's eslint.config.js:
  *
- *   import { createManaEslintConfig } from "@mana/config/eslint";
+ *   import { createManaEslintConfig } from "@manacommunityapp/config/eslint";
  *   export default createManaEslintConfig({ tsconfigRootDir: import.meta.dirname });
  */
 import js from "@eslint/js";
