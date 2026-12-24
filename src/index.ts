@@ -13,6 +13,8 @@ const PORTAL_IDS: Record<PortalId, PortalId> = {
   healthcare: "healthcare",
   "service-provider": "service-provider",
   operations: "operations",
+  workforce: "workforce",
+  education: "education",
 };
 
 export interface ManaViteConfigOptions {
