@@ -1,6 +1,6 @@
 {
   "name": "@manacommunityapp/config",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": false,
   "description": "Shared TypeScript, ESLint, Vite and Tailwind configuration for Mana portals.",
   "type": "module",
