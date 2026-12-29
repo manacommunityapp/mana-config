@@ -1,0 +1,145 @@
+name: Reusable — Deploy Single Portal to Dev Lightsail
+
+on:
+  workflow_call:
+    inputs:
+      portal:
+        description: "Portal directory key under /var/www/mana-portals-dev (e.g. resident, super-admin)"
+        required: true
+        type: string
+      subdomain:
+        description: "Dev subdomain (e.g. resident, platform, health, partners, ops)"
+        required: true
+        type: string
+      domain:
+        description: "Base dev domain"
+        required: false
+        type: string
+        default: "dev.manacommunityhub.com"
+    secrets:
+      DEV_LIGHTSAIL_HOST:
+        required: false
+      DEV_LIGHTSAIL_SSH_KEY:
+        required: false
+      DEV_LIGHTSAIL_USER:
+        required: false
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  deploy-dev:
+    name: Deploy ${{ inputs.portal }} to Dev Lightsail
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check deployment secrets
+        id: secrets_check
+        env:
+          HAS_HOST: ${{ secrets.DEV_LIGHTSAIL_HOST != '' }}
+          HAS_KEY: ${{ secrets.DEV_LIGHTSAIL_SSH_KEY != '' }}
+        run: |
+          if [[ "$HAS_HOST" != "true" || "$HAS_KEY" != "true" ]]; then
+            echo "::notice::Skipping Dev Lightsail deploy for ${{ inputs.portal }}: set DEV_LIGHTSAIL_HOST and DEV_LIGHTSAIL_SSH_KEY repository secrets to enable automatic deployment."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout portal repository
+        if: steps.secrets_check.outputs.configured == 'true'
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        if: steps.secrets_check.outputs.configured == 'true'
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.2
+
+      - name: Setup Node.js 22
+        if: steps.secrets_check.outputs.configured == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install portal dependencies
+        if: steps.secrets_check.outputs.configured == 'true'
+        run: pnpm install --frozen-lockfile
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build portal assets
+        if: steps.secrets_check.outputs.configured == 'true'
+        run: pnpm run build
+        env:
+          VITE_API_BASE_URL: /api
+          VITE_CASHFREE_MODE: ${{ vars.VITE_CASHFREE_MODE }}
+
+      - name: Validate and package dist bundle
+        if: steps.secrets_check.outputs.configured == 'true'
+        run: |
+          set -euo pipefail
+          test -s dist/index.html
+          grep -q '"portal": *"${{ inputs.portal }}"' dist/version.json
+          tar -czf "mana-portal-${{ inputs.portal }}.tar.gz" -C dist .
+
+      - name: Upload bundle to Dev Lightsail
+        if: steps.secrets_check.outputs.configured == 'true'
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.DEV_LIGHTSAIL_HOST }}
+          username: ${{ secrets.DEV_LIGHTSAIL_USER || 'ubuntu' }}
+          key: ${{ secrets.DEV_LIGHTSAIL_SSH_KEY }}
+          source: "mana-portal-${{ inputs.portal }}.tar.gz"
+          target: "/tmp"
+          overwrite: true
+
+      - name: Atomic symlink release with auto-rollback
+        if: steps.secrets_check.outputs.configured == 'true'
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.DEV_LIGHTSAIL_HOST }}
+          username: ${{ secrets.DEV_LIGHTSAIL_USER || 'ubuntu' }}
+          key: ${{ secrets.DEV_LIGHTSAIL_SSH_KEY }}
+          command_timeout: 10m
+          script: |
+            set -euo pipefail
+            PORTAL="${{ inputs.portal }}"
+            HOST_URL="https://${{ inputs.subdomain }}.${{ inputs.domain }}"
+            SHA="${{ github.sha }}"
+            SHORT_SHA="${SHA:0:8}"
+            WEB_ROOT="/var/www/mana-portals-dev"
+            RELEASE_ID="$(date -u +%Y%m%d%H%M%S)-${SHORT_SHA}"
+            RELEASE_DIR="${WEB_ROOT}/${PORTAL}/releases/${RELEASE_ID}"
+            CURRENT_LINK="${WEB_ROOT}/${PORTAL}/current"
+            TARBALL="/tmp/mana-portal-${PORTAL}.tar.gz"
+
+            sudo mkdir -p "${RELEASE_DIR}"
+            sudo tar -xzf "${TARBALL}" -C "${RELEASE_DIR}"
+            rm -f "${TARBALL}"
+
+            if [[ ! -s "${RELEASE_DIR}/index.html" ]] || ! grep -q "\"portal\": *\"${PORTAL}\"" "${RELEASE_DIR}/version.json"; then
+              sudo rm -rf "${RELEASE_DIR}"
+              echo "Invalid bundle for ${PORTAL}" >&2
+              exit 2
+            fi
+
+            PREV_TARGET=""
+            if [[ -L "${CURRENT_LINK}" ]]; then
+              PREV_TARGET="$(readlink -f "${CURRENT_LINK}" || true)"
+            fi
+
+            sudo ln -sfn "${RELEASE_DIR}" "${CURRENT_LINK}"
+
+            if ! curl --fail --silent --show-error --max-time 15 --retry 5 --retry-delay 3 "${HOST_URL}/version.json" | grep -q "${SHA}"; then
+              echo "Live verification failed for ${HOST_URL}/version.json; rolling back." >&2
+              if [[ -n "${PREV_TARGET}" && -d "${PREV_TARGET}" ]]; then
+                sudo ln -sfn "${PREV_TARGET}" "${CURRENT_LINK}"
+              fi
+              sudo rm -rf "${RELEASE_DIR}"
+              exit 1
+            fi
+
+            # Retain only the 3 most recent releases
+            ls -1dt "${WEB_ROOT}/${PORTAL}/releases/"* 2>/dev/null | tail -n +4 | xargs -r sudo rm -rf
+            echo "Deployed ${PORTAL} (${SHORT_SHA}) -> ${HOST_URL}"
