@@ -129,6 +129,13 @@ jobs:
               PREV_TARGET="$(readlink -f "${CURRENT_LINK}" || true)"
             fi
 
+            # Preserve recent hashed assets so open browser tabs do not hit 404 across releases.
+            if [[ -n "${PREV_TARGET}" && -d "${PREV_TARGET}/assets" && -d "${RELEASE_DIR}/assets" ]]; then
+              sudo cp -rnp "${PREV_TARGET}/assets/." "${RELEASE_DIR}/assets/" || true
+              sudo find "${RELEASE_DIR}/assets" -type f -mtime +14 -delete
+            fi
+
+            sudo chown -R www-data:www-data "${WEB_ROOT}/${PORTAL}"
             sudo ln -sfn "${RELEASE_DIR}" "${CURRENT_LINK}"
 
             if ! curl --fail --silent --show-error --max-time 15 --retry 5 --retry-delay 3 "${HOST_URL}/version.json" | grep -q "${SHA}"; then
